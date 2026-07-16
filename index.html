@@ -1,6 +1,4 @@
-Melhore esse jogo, deixe ele totalmente profissional nesse modo simples. 
-
-html_game_v2 = """<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -36,7 +34,19 @@ html_game_v2 = """<!DOCTYPE html>
     #cat { 
         position: absolute; left: 80px; bottom: 60px; font-size: 50px; line-height: 50px; 
         user-select: none; z-index: 5; transform-origin: bottom center;
+        transition: transform 0.05s ease-out;
     }
+    
+    /* Animação de corrida - bounce vertical */
+    @keyframes runBounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-3px); }
+    }
+    
+    .running {
+        animation: runBounce 0.15s infinite;
+    }
+    
     /* Filtros para as Skins */
     .skin-laranja { filter: none; }
     .skin-preto { filter: grayscale(100%) brightness(20%) sepia(100%) hue-rotate(180deg) saturate(500%); }
@@ -49,6 +59,15 @@ html_game_v2 = """<!DOCTYPE html>
     .particle {
         position: absolute; width: 8px; height: 8px; background-color: #ccc; border-radius: 50%; z-index: 3;
         pointer-events: none; opacity: 1; transition: opacity 0.3s, transform 0.3s;
+    }
+    .floatingText {
+        position: absolute; font-size: 24px; font-weight: bold; color: #FFD700; 
+        text-shadow: 2px 2px 0 #000; z-index: 20; pointer-events: none;
+        animation: floatUp 0.8s ease-out forwards;
+    }
+    @keyframes floatUp {
+        0% { transform: translateY(0) scale(1); opacity: 1; }
+        100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
     }
     
     #ui { 
@@ -223,6 +242,23 @@ html_game_v2 = """<!DOCTYPE html>
         osc.stop(audioCtx.currentTime + 0.1);
     }
 
+    function playCollectSound() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+        gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+    }
+
     function playDeathSound() {
         if (!audioCtx) return;
         const osc = audioCtx.createOscillator();
@@ -259,6 +295,17 @@ html_game_v2 = """<!DOCTYPE html>
         }
     }
 
+    function showFloatingText(x, y, text) {
+        const floatEl = document.createElement('div');
+        floatEl.classList.add('floatingText');
+        floatEl.innerText = text;
+        floatEl.style.left = x + 'px';
+        floatEl.style.bottom = y + 'px';
+        gameContainer.appendChild(floatEl);
+        
+        setTimeout(() => floatEl.remove(), 800);
+    }
+
     function startGame() {
         initAudio();
         isPlaying = true;
@@ -285,6 +332,7 @@ html_game_v2 = """<!DOCTYPE html>
         cat.classList.remove('hidden');
         cat.style.bottom = catY + 'px';
         cat.innerText = '🐈';
+        cat.classList.add('running'); // Adiciona animação de corrida
         
         document.getElementById('scoreDisplay').innerText = `🥒 0`;
         document.getElementById('timeDisplay').innerText = `⏱️ 0s`;
@@ -338,6 +386,7 @@ html_game_v2 = """<!DOCTYPE html>
         isPlaying = false;
         isDeadAnim = true;
         cat.innerText = '🙀';
+        cat.classList.remove('running'); // Remove animação de corrida
         
         playDeathSound();
         damageFlash.style.opacity = '0.5';
@@ -385,9 +434,10 @@ html_game_v2 = """<!DOCTYPE html>
         if (!isPlaying) return;
 
         // Animação de corrida (gingado) e Parallax
+        // Nota: A animação CSS .running já faz o bounce, aqui só ajustamos a rotação
         if (!isJumping) {
-            catRunAngle = Math.sin(frameCount * 0.5) * 5;
-            cat.style.transform = `scale(1, 1) rotate(${catRunAngle}deg)`;
+            catRunAngle = Math.sin(frameCount * 0.5) * 3;
+            cat.style.transform = `rotate(${catRunAngle}deg)`;
         }
         
         parallaxSkyX -= 1;
@@ -412,6 +462,7 @@ html_game_v2 = """<!DOCTYPE html>
                 isJumping = false;
                 catVelocity = 0;
                 cat.style.transform = 'scale(1.3, 0.7)';
+                cat.classList.add('running'); // Volta a correr ao aterrissar
                 createParticles(); // Poeira de pouso
             }
             cat.style.bottom = catY + 'px';
@@ -442,6 +493,8 @@ html_game_v2 = """<!DOCTYPE html>
                 c.passed = true;
                 score++;
                 document.getElementById('scoreDisplay').innerText = `🥒 ${score}`;
+                playCollectSound();
+                showFloatingText(c.x, 120, '+1 🥒');
             }
 
             // Hitbox ajustada para ser mais justa (12px de folga invés de 8px)
@@ -494,8 +547,4 @@ html_game_v2 = """<!DOCTYPE html>
 
 </script>
 </body>
-</html>"""
-
-with open('O_Gato_e_o_Pepino_V2.html', 'w', encoding='utf-8') as f:
-    f.write(html_game_v2)
-print("V2 HTML gerado com sucesso.")
+</html>
