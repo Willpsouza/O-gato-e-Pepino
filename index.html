@@ -1,6 +1,4 @@
-Melhore esse jogo, deixe ele totalmente profissional nesse modo simples. 
-
-html_game_v2 = """<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -49,6 +47,15 @@ html_game_v2 = """<!DOCTYPE html>
     .particle {
         position: absolute; width: 8px; height: 8px; background-color: #ccc; border-radius: 50%; z-index: 3;
         pointer-events: none; opacity: 1; transition: opacity 0.3s, transform 0.3s;
+    }
+    .floatingText {
+        position: absolute; font-size: 24px; font-weight: bold; color: #FFD700; 
+        text-shadow: 2px 2px 0 #000; z-index: 20; pointer-events: none;
+        animation: floatUp 0.8s ease-out forwards;
+    }
+    @keyframes floatUp {
+        0% { transform: translateY(0) scale(1); opacity: 1; }
+        100% { transform: translateY(-50px) scale(1.5); opacity: 0; }
     }
     
     #ui { 
@@ -223,6 +230,23 @@ html_game_v2 = """<!DOCTYPE html>
         osc.stop(audioCtx.currentTime + 0.1);
     }
 
+    function playCollectSound() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+        gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+    }
+
     function playDeathSound() {
         if (!audioCtx) return;
         const osc = audioCtx.createOscillator();
@@ -257,6 +281,17 @@ html_game_v2 = """<!DOCTYPE html>
                 life: 1
             });
         }
+    }
+
+    function showFloatingText(x, y, text) {
+        const floatEl = document.createElement('div');
+        floatEl.classList.add('floatingText');
+        floatEl.innerText = text;
+        floatEl.style.left = x + 'px';
+        floatEl.style.bottom = y + 'px';
+        gameContainer.appendChild(floatEl);
+        
+        setTimeout(() => floatEl.remove(), 800);
     }
 
     function startGame() {
@@ -442,6 +477,8 @@ html_game_v2 = """<!DOCTYPE html>
                 c.passed = true;
                 score++;
                 document.getElementById('scoreDisplay').innerText = `🥒 ${score}`;
+                playCollectSound();
+                showFloatingText(c.x, 120, '+1 🥒');
             }
 
             // Hitbox ajustada para ser mais justa (12px de folga invés de 8px)
@@ -494,8 +531,4 @@ html_game_v2 = """<!DOCTYPE html>
 
 </script>
 </body>
-</html>"""
-
-with open('O_Gato_e_o_Pepino_V2.html', 'w', encoding='utf-8') as f:
-    f.write(html_game_v2)
-print("V2 HTML gerado com sucesso.")
+</html>
