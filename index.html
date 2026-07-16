@@ -1,0 +1,501 @@
+Melhore esse jogo, deixe ele totalmente profissional nesse modo simples. 
+
+html_game_v2 = """<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>O Gato e o Pepino: V2</title>
+<style>
+    body { 
+        margin: 0; padding: 0; background-color: #222; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; overflow: hidden;
+    }
+    #gameContainer { 
+        position: relative; width: 800px; max-width: 100%; height: 400px; background-color: #87CEEB; 
+        border: 4px solid #111; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.8); 
+    }
+    
+    /* Parallax Backgrounds */
+    #sky {
+        position: absolute; top: 0; left: 0; width: 200%; height: 100%;
+        background-image: radial-gradient(circle at 70% 30%, #FFD700 20px, transparent 21px),
+                          radial-gradient(circle at 20% 40%, #fff 30px, transparent 31px),
+                          radial-gradient(circle at 25% 40%, #fff 40px, transparent 41px),
+                          radial-gradient(circle at 80% 20%, #fff 20px, transparent 21px);
+        background-size: 800px 400px;
+        z-index: 0; opacity: 0.8;
+    }
+    #ground { 
+        position: absolute; bottom: 0; left: 0; width: 200%; height: 60px; background-color: #7CCD7C; 
+        border-top: 5px solid #2E8B57; z-index: 2;
+        background-image: radial-gradient(#2E8B57 10%, transparent 10%), radial-gradient(#2E8B57 10%, transparent 10%);
+        background-size: 30px 30px; background-position: 0 0, 15px 15px;
+    }
+    
+    #cat { 
+        position: absolute; left: 80px; bottom: 60px; font-size: 50px; line-height: 50px; 
+        user-select: none; z-index: 5; transform-origin: bottom center;
+    }
+    /* Filtros para as Skins */
+    .skin-laranja { filter: none; }
+    .skin-preto { filter: grayscale(100%) brightness(20%) sepia(100%) hue-rotate(180deg) saturate(500%); }
+    .skin-frajola { filter: grayscale(100%) contrast(200%); }
+
+    .cucumber { 
+        position: absolute; background-color: #2E8B57; border-radius: 10px; z-index: 4; 
+        border: 2px solid #1a5233; box-shadow: inset -3px -3px 0 rgba(0,0,0,0.2);
+    }
+    .particle {
+        position: absolute; width: 8px; height: 8px; background-color: #ccc; border-radius: 50%; z-index: 3;
+        pointer-events: none; opacity: 1; transition: opacity 0.3s, transform 0.3s;
+    }
+    
+    #ui { 
+        position: absolute; top: 15px; left: 20px; right: 20px; display: flex; justify-content: space-between; 
+        font-weight: 900; font-size: 24px; color: #fff; text-shadow: 2px 2px 0 #000; z-index: 10;
+    }
+    .overlay { 
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+        background: rgba(0,0,0,0.8); display: flex; flex-direction: column; 
+        justify-content: center; align-items: center; color: white; z-index: 20; 
+    }
+    h1 { margin: 0 0 10px 0; font-size: 45px; text-align: center; text-shadow: 3px 3px 0 #000; color: #fff;}
+    p { font-size: 18px; margin-bottom: 20px; text-align: center;}
+    
+    .btn-main { 
+        padding: 12px 30px; font-size: 22px; cursor: pointer; background-color: #FFD700; 
+        color: #111; border: 4px solid #fff; border-radius: 15px; font-weight: 900; 
+        transition: transform 0.1s, background-color 0.2s; box-shadow: 0 5px 0 #b89b00; margin: 10px;
+    }
+    .btn-main:active { transform: translateY(5px); box-shadow: none; }
+    .btn-main:hover { background-color: #FFC125; }
+    
+    /* Menu de Skins */
+    #skinsPanel {
+        display: flex; gap: 15px; margin-bottom: 20px; background: rgba(255,255,255,0.1); padding: 15px; border-radius: 10px;
+    }
+    .skin-btn {
+        width: 60px; height: 60px; font-size: 30px; border-radius: 10px; border: 3px solid #555; background: #333;
+        cursor: pointer; position: relative; transition: all 0.2s; display: flex; justify-content: center; align-items: center;
+    }
+    .skin-btn.active { border-color: #FFD700; background: #555; box-shadow: 0 0 10px #FFD700; }
+    .skin-btn.locked { opacity: 0.5; cursor: not-allowed; }
+    .skin-btn.locked::after { content: '🔒'; position: absolute; font-size: 20px; bottom: -5px; right: -5px; }
+    
+    .hidden { display: none !important; }
+    
+    #damageFlash {
+        position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+        background-color: red; opacity: 0; pointer-events: none; z-index: 15; transition: opacity 0.2s;
+    }
+</style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <div id="sky"></div>
+    <div id="damageFlash"></div>
+    
+    <div id="ui" class="hidden">
+        <div id="scoreDisplay">🥒 0</div>
+        <div id="timeDisplay">⏱️ 0s</div>
+    </div>
+    
+    <div id="ground"></div>
+    <div id="cat" class="hidden skin-laranja">🐈</div>
+    
+    <div id="menu" class="overlay">
+        <h1>O GATO E O PEPINO</h1>
+        
+        <div style="text-align: center; margin-bottom: 15px;">
+            <span style="color: #FFD700; font-weight: bold; font-size: 20px;" id="menuRecord"></span><br>
+            <span style="color: #7CCD7C; font-weight: bold; font-size: 16px;" id="menuTotal">Total Acumulado: 0 🥒</span>
+        </div>
+
+        <div id="skinsPanel">
+            <button class="skin-btn active" id="skin-0" onclick="selectSkin(0)" title="Laranja (Grátis)"><span class="skin-laranja">🐈</span></button>
+            <button class="skin-btn locked" id="skin-1" onclick="selectSkin(1)" title="Preto (50 Pepinos)"><span class="skin-preto">🐈</span></button>
+            <button class="skin-btn locked" id="skin-2" onclick="selectSkin(2)" title="Frajola (100 Pepinos)"><span class="skin-frajola">🐈</span></button>
+        </div>
+
+        <p><b>ESPAÇO</b>, <b>SETA CIMA</b> ou <b>CLIQUE</b> para pular!</p>
+        <button class="btn-main" id="btnPlay">JOGAR</button>
+    </div>
+
+    <div id="gameover" class="overlay hidden">
+        <h1>MORREU DE SUSTO! 😱</h1>
+        <p id="finalScore" style="margin-bottom: 5px; font-size: 24px; font-weight: bold;">Pepinos: 0 | Tempo: 0s</p>
+        <p id="recordDisplay" style="color: #FFD700; font-weight: bold; font-size: 24px; margin-bottom: 20px;"></p>
+        <button class="btn-main" id="btnRetry">DE NOVO</button>
+        <button class="btn-main" id="btnMenu" style="background-color: #ccc; border-color: #fff; color: #111;">MENU</button>
+    </div>
+</div>
+
+<script>
+    const cat = document.getElementById('cat');
+    const gameContainer = document.getElementById('gameContainer');
+    const damageFlash = document.getElementById('damageFlash');
+    const sky = document.getElementById('sky');
+    const ground = document.getElementById('ground');
+    
+    const menu = document.getElementById('menu');
+    const gameover = document.getElementById('gameover');
+    const ui = document.getElementById('ui');
+    
+    // Áudio API
+    let audioCtx;
+    
+    // Variáveis de Estado
+    let isPlaying = false;
+    let isDeadAnim = false;
+    let isJumping = false;
+    let catY = 60;
+    let catVelocity = 0;
+    const gravity = 1.3;
+    const jumpPower = 20;
+    
+    let score = 0;
+    let time = 0;
+    let frameCount = 0;
+    let cucumbers = [];
+    let particles = [];
+    let gameLoopId;
+    let baseSpeed = 7;
+    let spawnRate = 100;
+    
+    let parallaxSkyX = 0;
+    let parallaxGroundX = 0;
+    let catRunAngle = 0;
+
+    // Sistema de Saves
+    let record = parseInt(localStorage.getItem('gatoPepinoRecord')) || 0;
+    let totalCucumbers = parseInt(localStorage.getItem('gatoPepinoTotal')) || 0;
+    let currentSkin = parseInt(localStorage.getItem('gatoPepinoSkin')) || 0;
+
+    function initMenu() {
+        document.getElementById('menuRecord').innerText = record > 0 ? `Recorde Máximo: ${record} 🏆` : '';
+        document.getElementById('menuTotal').innerText = `Total Acumulado: ${totalCucumbers} 🥒`;
+        
+        // Atualiza UI das Skins
+        if (totalCucumbers >= 50) document.getElementById('skin-1').classList.remove('locked');
+        if (totalCucumbers >= 100) document.getElementById('skin-2').classList.remove('locked');
+        selectSkin(currentSkin);
+    }
+    
+    function selectSkin(index) {
+        if (index === 1 && totalCucumbers < 50) return;
+        if (index === 2 && totalCucumbers < 100) return;
+        
+        currentSkin = index;
+        localStorage.setItem('gatoPepinoSkin', currentSkin);
+        
+        document.querySelectorAll('.skin-btn').forEach((btn, i) => {
+            btn.classList.toggle('active', i === index);
+        });
+        
+        cat.className = 'hidden';
+        if (index === 0) cat.classList.add('skin-laranja');
+        if (index === 1) cat.classList.add('skin-preto');
+        if (index === 2) cat.classList.add('skin-frajola');
+    }
+
+    // --- SISTEMA DE ÁUDIO ---
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    
+    function playJumpSound() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+        gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+    function playDeathSound() {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        osc.frequency.setValueAtTime(200, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime + 0.5);
+        gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+        gainNode.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.5);
+    }
+
+    // --- EFEITOS VISUAIS ---
+    function createParticles() {
+        for (let i = 0; i < 5; i++) {
+            const p = document.createElement('div');
+            p.classList.add('particle');
+            p.style.left = (90 + Math.random() * 30) + 'px';
+            p.style.bottom = '60px';
+            gameContainer.appendChild(p);
+            
+            particles.push({
+                element: p,
+                x: 0, y: 0,
+                vx: (Math.random() - 0.5) * 5,
+                vy: Math.random() * 5 + 2,
+                life: 1
+            });
+        }
+    }
+
+    function startGame() {
+        initAudio();
+        isPlaying = true;
+        isDeadAnim = false;
+        score = 0;
+        time = 0;
+        frameCount = 0;
+        catY = 60;
+        catVelocity = 0;
+        baseSpeed = 7;
+        spawnRate = 100;
+        
+        cucumbers.forEach(c => c.element.remove());
+        cucumbers = [];
+        particles.forEach(p => p.element.remove());
+        particles = [];
+        
+        cat.style.transform = 'scale(1, 1) rotate(0deg)';
+        cat.style.opacity = '1';
+        
+        menu.classList.add('hidden');
+        gameover.classList.add('hidden');
+        ui.classList.remove('hidden');
+        cat.classList.remove('hidden');
+        cat.style.bottom = catY + 'px';
+        cat.innerText = '🐈';
+        
+        document.getElementById('scoreDisplay').innerText = `🥒 0`;
+        document.getElementById('timeDisplay').innerText = `⏱️ 0s`;
+        
+        gameLoopId = requestAnimationFrame(gameLoop);
+    }
+
+    function jump() {
+        if (!isPlaying || isDeadAnim) return;
+        if (catY <= 65 && !isJumping) {
+            isJumping = true;
+            catVelocity = jumpPower;
+            cat.style.transform = 'scale(0.8, 1.2)';
+            playJumpSound();
+            createParticles();
+        }
+    }
+
+    function spawnCucumber() {
+        // Prevenção de "Armadilhas"
+        if (cucumbers.length > 0) {
+            const lastCuc = cucumbers[cucumbers.length - 1];
+            // Se o último pepino estiver muito perto, cancela este spawn
+            if (800 - lastCuc.x < 300) return;
+        }
+
+        const c = document.createElement('div');
+        c.classList.add('cucumber');
+        c.style.left = '800px';
+        
+        const type = Math.random();
+        let yPos, height, width;
+        
+        if (time < 5 || type < 0.4) {
+            height = 25; width = 60; yPos = 60; // Rasteiro
+        } else if (time < 10 || type < 0.7) {
+            height = 50; width = 25; yPos = 60; // Médio
+        } else {
+            height = 50; width = 25; yPos = 110; // Alto
+        }
+        
+        c.style.width = width + 'px';
+        c.style.height = height + 'px';
+        c.style.bottom = yPos + 'px';
+        
+        gameContainer.appendChild(c);
+        cucumbers.push({ element: c, x: 800, passed: false });
+    }
+
+    function triggerGameOver() {
+        isPlaying = false;
+        isDeadAnim = true;
+        cat.innerText = '🙀';
+        
+        playDeathSound();
+        damageFlash.style.opacity = '0.5';
+        setTimeout(() => damageFlash.style.opacity = '0', 150);
+        
+        catVelocity = 15; // Pulo de susto
+        ui.classList.add('hidden');
+        
+        setTimeout(showGameOverScreen, 1500);
+    }
+
+    function showGameOverScreen() {
+        isDeadAnim = false;
+        gameover.classList.remove('hidden');
+        
+        // Atualiza Saves
+        totalCucumbers += score;
+        localStorage.setItem('gatoPepinoTotal', totalCucumbers);
+        
+        document.getElementById('finalScore').innerText = `Pepinos: ${score} | Tempo: ${Math.floor(time)}s`;
+        
+        let isNewRecord = false;
+        if (score > record) {
+            record = score;
+            localStorage.setItem('gatoPepinoRecord', record);
+            isNewRecord = true;
+        }
+        
+        document.getElementById('recordDisplay').innerText = isNewRecord ? 'NOVO RECORDE! 🏆' : `Recorde Anterior: ${record}`;
+        initMenu(); // Atualiza painel do menu de fundo
+    }
+
+    function gameLoop() {
+        frameCount++;
+        
+        if (isDeadAnim) {
+            catY += catVelocity;
+            catVelocity -= gravity;
+            cat.style.transform = `rotate(${frameCount * 15}deg)`;
+            cat.style.bottom = catY + 'px';
+            requestAnimationFrame(gameLoop);
+            return;
+        }
+
+        if (!isPlaying) return;
+
+        // Animação de corrida (gingado) e Parallax
+        if (!isJumping) {
+            catRunAngle = Math.sin(frameCount * 0.5) * 5;
+            cat.style.transform = `scale(1, 1) rotate(${catRunAngle}deg)`;
+        }
+        
+        parallaxSkyX -= 1;
+        parallaxGroundX -= baseSpeed;
+        sky.style.backgroundPosition = `${parallaxSkyX}px 0`;
+        ground.style.backgroundPosition = `${parallaxGroundX}px 0, ${parallaxGroundX + 15}px 15px`;
+
+        if (frameCount % 60 === 0) {
+            time++;
+            document.getElementById('timeDisplay').innerText = `⏱️ ${Math.floor(time)}s`;
+            baseSpeed += 0.2;
+            if (spawnRate > 40) spawnRate -= 2;
+        }
+
+        // Física e Pulo
+        if (isJumping) {
+            catY += catVelocity;
+            catVelocity -= gravity;
+            
+            if (catY <= 60) {
+                catY = 60;
+                isJumping = false;
+                catVelocity = 0;
+                cat.style.transform = 'scale(1.3, 0.7)';
+                createParticles(); // Poeira de pouso
+            }
+            cat.style.bottom = catY + 'px';
+        }
+
+        // Partículas
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i];
+            p.x += p.vx - (baseSpeed * 0.5); // Move com o chão
+            p.y += p.vy;
+            p.vy -= 0.5; // Gravidade da poeira
+            p.life -= 0.05;
+            p.element.style.transform = `translate(${p.x}px, ${-p.y}px) scale(${p.life})`;
+            p.element.style.opacity = p.life;
+            if (p.life <= 0) {
+                p.element.remove();
+                particles.splice(i, 1);
+            }
+        }
+
+        // Pepinos e Colisão
+        for (let i = cucumbers.length - 1; i >= 0; i--) {
+            let c = cucumbers[i];
+            c.x -= baseSpeed; 
+            c.element.style.left = c.x + 'px';
+            
+            if (c.x < 80 && !c.passed) {
+                c.passed = true;
+                score++;
+                document.getElementById('scoreDisplay').innerText = `🥒 ${score}`;
+            }
+
+            // Hitbox ajustada para ser mais justa (12px de folga invés de 8px)
+            let catRect = cat.getBoundingClientRect();
+            let cucRect = c.element.getBoundingClientRect();
+            let paddingX = 15; 
+            let paddingY = 10;
+            
+            if (
+                catRect.left + paddingX < cucRect.right &&
+                catRect.right - paddingX > cucRect.left &&
+                catRect.top + paddingY < cucRect.bottom &&
+                catRect.bottom - paddingY > cucRect.top
+            ) {
+                triggerGameOver();
+                return;
+            }
+
+            if (c.x < -100) {
+                c.element.remove();
+                cucumbers.splice(i, 1);
+            }
+        }
+
+        // Spawn
+        if (frameCount % Math.max(25, Math.floor(spawnRate)) === 0) {
+            spawnCucumber();
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Controles e Eventos
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') jump();
+    });
+    window.addEventListener('mousedown', jump);
+    window.addEventListener('touchstart', jump);
+    
+    document.getElementById('btnPlay').addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+    document.getElementById('btnRetry').addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+    document.getElementById('btnMenu').addEventListener('click', (e) => { 
+        e.stopPropagation(); 
+        gameover.classList.add('hidden');
+        menu.classList.remove('hidden');
+    });
+
+    // Iniciar
+    initMenu();
+
+</script>
+</body>
+</html>"""
+
+with open('O_Gato_e_o_Pepino_V2.html', 'w', encoding='utf-8') as f:
+    f.write(html_game_v2)
+print("V2 HTML gerado com sucesso.")
